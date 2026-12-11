@@ -8,8 +8,8 @@ import {
   Req,
   GoneException,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
-import { AuthUserDto, EmptyResponseDto } from './dto/auth-responses.dto.js';
+import { ApiOkResponse, ApiCreatedResponse, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
+import { SessionDto, AuthUserDto, EmptyResponseDto } from './dto/auth-responses.dto.js';
 import { ErrorDto } from '../common/error.dto.js';
 import { AuthService } from './auth.service.js';
 import { ApiErrorResponses } from '../common/api-error-responses.decorator.js';
@@ -157,11 +157,12 @@ export class AuthController {
   }
 
   @Get('me')
+  @ApiOkResponse({ type: SessionDto })
   async me(@Req() req: Request) {
     const userId = (req as any).user?.sub;
     if (!userId) throw new UnauthorizedException();
     const user = await this.auth.getUser(userId);
     if (!user) throw new UnauthorizedException();
-    return { id: user.id, email: user.email, role: user.role, email_verified: !!user.emailVerifiedAt };
+    return { id: user.id, name: user.name, email: user.email, role: user.role, email_verified: !!user.emailVerifiedAt };
   }
 }

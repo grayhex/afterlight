@@ -1,5 +1,10 @@
 **/node_modules
-**/.next/cache
+**/.next
+**/dist
 **/.git
 **/.github
 **/*.log
+**/.env*
+**/*.tsbuildinfo
+**/coverage
+**/test-results

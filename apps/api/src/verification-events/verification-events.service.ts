@@ -1,3 +1,5 @@
+import { AssignmentDto } from './dto/summary.dto.js';
+import { verifierEligibleAt } from '../events/eligibility.js';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrchestratorService } from '../orchestrator/orchestrator.service.js';
@@ -14,6 +16,38 @@ export class VerificationEventsService {
     private orchestrator: OrchestratorService,
     private access: VaultAccessService,
   ) {}
+
+  /** Only my active assignments. Never expose vault content, names of other voters or their votes. */
+  async assignments(userId: string): Promise<AssignmentDto[]> {
+    const vaults = await this.prisma.vault.findMany({
+      where: { roles: { some: { userId, status: 'Active', role: 'Verifier' } } },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true, createdAt: true, quorumThreshold: true, heartbeatTimeoutDays: true, graceHours: true,
+        user: { select: { name: true, lastLoginAt: true } },
+        heartbeat: { select: { lastPingAt: true } },
+        events: {
+          where: { verifierIds: { has: userId } },
+          orderBy: { createdAt: 'desc' }, take: 1,
+          select: {
+            id: true, state: true, confirmsCount: true, deniesCount: true, quorumRequired: true,
+            graceHours: true, createdAt: true, graceUntil: true, disputedUntil: true,
+            decisions: { where: { userId }, select: { decision: true } },
+          },
+        },
+      },
+    });
+    return vaults.map((vault) => {
+      const latest = vault.events[0];
+      const { decisions, ...event } = latest ?? {};
+      return {
+        vaultId: vault.id, ownerName: vault.user.name, quorum: vault.quorumThreshold,
+        graceHours: vault.graceHours,
+        eligibleAt: verifierEligibleAt(vault, vault.heartbeat?.lastPingAt, vault.user.lastLoginAt),
+        event: latest ? event : null, myVote: decisions?.[0]?.decision ?? null,
+      };
+    });
+  }
 
   /** asRole='verifier' — только события сейфов, где вызывающий активный верификатор (для кабинета верификатора). */
   async list(userId: string, vaultId?: string, asRole?: string) {

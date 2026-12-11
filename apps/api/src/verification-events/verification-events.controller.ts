@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { AssignmentDto, EventSummaryDto } from './dto/summary.dto.js';
+import { ApiOkResponse, ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { VerificationEventsService } from './verification-events.service.js';
 import { StartVerificationEventDto } from './dto/start-event.dto.js';
 import { VerificationDecisionDto } from './dto/decision.dto.js';
@@ -14,7 +15,14 @@ import { RequireVerifiedEmail } from '../auth/decorators/require-verified-email.
 export class VerificationEventsController {
   constructor(private readonly service: VerificationEventsService) {}
 
+  @Get('assignments')
+  @ApiOkResponse({ type: AssignmentDto, isArray: true })
+  assignments(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.assignments(user.sub);
+  }
+
   @Get()
+  @ApiOkResponse({ type: EventSummaryDto, isArray: true })
   @ApiQuery({ name: 'vault_id', required: false, description: 'Без vault_id — события доступных вам сейфов' })
   @ApiQuery({ name: 'as', required: false, enum: ['verifier'], description: 'verifier — только сейфы, где вы активный верификатор' })
   list(

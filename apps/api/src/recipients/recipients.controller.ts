@@ -1,3 +1,4 @@
+import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { RecipientsService } from './recipients.service.js';
@@ -19,6 +20,8 @@ export class RecipientsController {
   constructor(private readonly service: RecipientsService) {}
 
   @Post()
+  @RequireVerifiedEmail()
+  @RateLimit('invitation_send_user', 'user')
   @ApiCreatedResponse({ type: RecipientDto })
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateRecipientDto) {
     return this.service.createOrGet(user, dto);

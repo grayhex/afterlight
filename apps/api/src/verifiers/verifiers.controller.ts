@@ -24,6 +24,8 @@ export class VerifiersController {
   }
 
   @Post('invitations')
+  @RequireVerifiedEmail()
+  @RateLimit('invitation_send_user', 'user')
   @ApiCreatedResponse({ type: InvitationCreatedDto })
   invite(@CurrentUser() user: AuthenticatedUser, @Body() dto: InviteVerifierDto) {
     return this.service.invite(user, dto);

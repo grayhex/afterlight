@@ -1,5 +1,5 @@
 # ---------- deps & build ----------
-FROM node:24-alpine AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 
 # web самодостаточен: никаких зависимостей от apps/api (Prisma/БД в web нет), установка строго по lock-файлу
@@ -18,17 +18,18 @@ WORKDIR /app/apps/web
 RUN npm run build
 
 # ---------- runtime ----------
-FROM node:24-alpine AS runtime
+FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 WORKDIR /app
 
 # copy standalone server bundle
-COPY --from=build /app/apps/web/.next/standalone ./
+COPY --from=build --chown=node:node /app/apps/web/.next/standalone ./
 # static assets & public
-COPY --from=build /app/apps/web/.next/static ./.next/static
-COPY --from=build /app/apps/web/public ./public
+COPY --from=build --chown=node:node /app/apps/web/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/apps/web/public ./public
 
+USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

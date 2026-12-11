@@ -17,3 +17,7 @@ export class AuthUserDto {
 
 /** Ответ без данных: `{}`. Запрос принят; существует ли адрес или токен, из ответа не видно. */
 export class EmptyResponseDto {}
+
+export class SessionDto extends AuthUserDto {
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+}
