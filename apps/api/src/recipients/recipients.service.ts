@@ -1,3 +1,5 @@
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { templates } from '../notifications/templates.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ActorType, Prisma, Recipient } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -30,7 +32,7 @@ interface DeliveryRow {
 
 @Injectable()
 export class RecipientsService {
-  constructor(private prisma: PrismaService, private access: VaultAccessService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private access: VaultAccessService, private audit: AuditService, private notify: NotificationsService) {}
 
   static toDto(r: Recipient & { vaultId: string }): RecipientDto {
     return {
@@ -53,8 +55,13 @@ export class RecipientsService {
     const existing = await this.prisma.recipient.findUnique({ where });
     if (existing) return RecipientsService.toDto(existing as Recipient & { vaultId: string });
     try {
-      const created = await this.prisma.recipient.create({ data: { vaultId: dto.vault_id, contact } });
-      await this.audit.log(ActorType.User, user.sub, 'recipient_create', 'Recipient', created.id);
+      const created = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.recipient.create({ data: { vaultId: dto.vault_id, contact } });
+        await this.notify.enqueueEmail(dto.vault_id, contact, templates.recipientInvitation(), tx, { kind: 'recipient_invitation' });
+        await this.audit.log(ActorType.User, user.sub, 'recipient_create', 'Recipient', row.id, undefined, tx);
+        return row;
+      });
+      this.notify.dispatchSoon();
       return RecipientsService.toDto(created as Recipient & { vaultId: string });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

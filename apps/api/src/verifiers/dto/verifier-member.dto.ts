@@ -3,16 +3,16 @@ import { UserRole, VaultUserRoleStatus } from '@prisma/client';
 
 /** Безопасное представление участника сейфа: только то, что нужно интерфейсу. */
 export class VerifierMemberDto {
-  @ApiProperty({ format: 'uuid', required: false, nullable: true, description: 'Пусто у приглашения, ещё не принятого аккаунтом' })
+  @ApiProperty({ type: String, format: 'uuid', required: false, nullable: true, description: 'Пусто у приглашения, ещё не принятого аккаунтом' })
   user_id!: string | null;
 
-  @ApiProperty({ format: 'uuid', required: false, nullable: true, description: 'Заполнено у ожидающего приглашения' })
+  @ApiProperty({ type: String, format: 'uuid', required: false, nullable: true, description: 'Заполнено у ожидающего приглашения' })
   invitation_id!: string | null;
 
   @ApiProperty()
   email!: string;
 
-  @ApiProperty({ required: false, nullable: true })
+  @ApiProperty({ type: String, required: false, nullable: true })
   name!: string | null;
 
   @ApiProperty({ enum: UserRole })
@@ -24,7 +24,7 @@ export class VerifierMemberDto {
   @ApiProperty()
   is_primary!: boolean;
 
-  @ApiProperty({ required: false, nullable: true })
+  @ApiProperty({ type: Date, required: false, nullable: true })
   expires_at!: Date | null;
 
   @ApiProperty()

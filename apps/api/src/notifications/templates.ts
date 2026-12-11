@@ -110,6 +110,21 @@ export const eventMessages = {
 };
 
 export const templates = {
+  recipientInvitation(): EmailContent {
+    return {
+      subject: 'Afterlight: подготовьте ключ получателя',
+      text: 'Вас указали получателем. Зарегистрируйтесь или войдите под этим адресом: ' + webBaseUrl() +
+        '\nОткройте «Мой ключ», создайте ключ или используйте резервный файл и заявите ключ: ' + webBaseUrl() +
+        '/my-key\nПередайте владельцу только отпечаток по независимому каналу. Никому не отправляйте парольную фразу и файл.',
+    };
+  },
+  delivery(): EmailContent {
+    return {
+      subject: 'Afterlight: проверьте раздел «Мне передано»',
+      text: 'Процесс передачи завершён. Войдите под этим адресом и проверьте доступ: ' +
+        webBaseUrl() + '/received\nДля чтения понадобятся резервный файл ключа и ваша парольная фраза.',
+    };
+  },
   verifierInvitation(token: string): EmailContent {
     return {
       subject: 'AfterLight: приглашение доверителя',

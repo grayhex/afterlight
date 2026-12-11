@@ -71,6 +71,9 @@ export interface paths {
   "/verifiers/{vaultId}/{userId}/revoke": {
     post: operations["VerifiersController_revokeMember"];
   };
+  "/verification-events/assignments": {
+    get: operations["VerificationEventsController_assignments"];
+  };
   "/verification-events": {
     get: operations["VerificationEventsController_list"];
     post: operations["VerificationEventsController_start"];
@@ -222,6 +225,16 @@ export interface components {
     VerifyEmailDto: {
       token: string;
     };
+    SessionDto: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+      /** @enum {string} */
+      role: "Owner" | "Verifier" | "Admin";
+      /** @description Адрес подтверждён: до этого создание сейфа, приглашения и голосование закрыты */
+      email_verified: boolean;
+      name: string | null;
+    };
     StartEventDto: {
       /** Format: uuid */
       vault_id: string;
@@ -232,6 +245,18 @@ export interface components {
       /** @enum {string} */
       decision: "Confirm" | "Deny";
       signature?: string;
+    };
+    VaultDto: {
+      id: string;
+      name: string;
+      description: string | null;
+      /** @enum {string} */
+      status: "Active" | "Triggered" | "PendingGrace" | "Released" | "Closed";
+      quorumThreshold: number;
+      maxVerifiers: number;
+      heartbeatTimeoutDays: number;
+      graceHours: number;
+      mkWrapped: string | null;
     };
     CreateVaultDto: {
       /** @description Vault display name */
@@ -272,20 +297,21 @@ export interface components {
        * Format: uuid
        * @description Пусто у приглашения, ещё не принятого аккаунтом
        */
-      user_id?: Record<string, unknown> | null;
+      user_id?: string | null;
       /**
        * Format: uuid
        * @description Заполнено у ожидающего приглашения
        */
-      invitation_id?: Record<string, unknown> | null;
+      invitation_id?: string | null;
       email: string;
-      name?: Record<string, unknown> | null;
+      name?: string | null;
       /** @enum {string} */
       role: "Owner" | "Verifier" | "Admin";
       /** @enum {string} */
       status: "Invited" | "Active" | "Revoked";
       is_primary: boolean;
-      expires_at?: Record<string, unknown> | null;
+      /** Format: date-time */
+      expires_at?: string | null;
       /** Format: date-time */
       added_at: string;
     };
@@ -319,6 +345,32 @@ export interface components {
       expires_at: string;
       /** @description Есть ли уже учётная запись с этим адресом: если да, нужно войти, иначе — зарегистрироваться */
       has_account: boolean;
+    };
+    EventSummaryDto: {
+      id: string;
+      /** @enum {string} */
+      state: "Submitted" | "Confirming" | "Disputed" | "Grace" | "Finalized" | "Rejected" | "Cancelled";
+      confirmsCount: number;
+      deniesCount: number;
+      quorumRequired: number;
+      graceHours: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      graceUntil: string | null;
+      /** Format: date-time */
+      disputedUntil: string | null;
+    };
+    AssignmentDto: {
+      vaultId: string;
+      ownerName: string | null;
+      quorum: number;
+      graceHours: number;
+      /** Format: date-time */
+      eligibleAt: string;
+      /** @enum {string|null} */
+      myVote: "Confirm" | "Deny" | null;
+      event: components["schemas"]["EventSummaryDto"] | null;
     };
     StartVerificationEventDto: {
       vault_id: string;
@@ -920,7 +972,9 @@ export interface operations {
   AuthController_me: {
     responses: {
       200: {
-        content: never;
+        content: {
+          "application/json": components["schemas"]["SessionDto"];
+        };
       };
       400: {
         content: {
@@ -1069,7 +1123,9 @@ export interface operations {
     };
     responses: {
       200: {
-        content: never;
+        content: {
+          "application/json": components["schemas"]["VaultDto"][];
+        };
       };
       400: {
         content: {
@@ -1106,7 +1162,9 @@ export interface operations {
     };
     responses: {
       201: {
-        content: never;
+        content: {
+          "application/json": components["schemas"]["VaultDto"];
+        };
       };
       400: {
         content: {
@@ -1330,6 +1388,12 @@ export interface operations {
           "application/json": components["schemas"]["ErrorDto"];
         };
       };
+      /** @description Превышена частота запросов; заголовок Retry-After — через сколько секунд повторить */
+      429: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
       500: {
         content: {
           "application/json": components["schemas"]["ErrorDto"];
@@ -1503,6 +1567,40 @@ export interface operations {
       };
     };
   };
+  VerificationEventsController_assignments: {
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["AssignmentDto"][];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+      500: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+    };
+  };
   VerificationEventsController_list: {
     parameters: {
       query?: {
@@ -1514,7 +1612,9 @@ export interface operations {
     };
     responses: {
       200: {
-        content: never;
+        content: {
+          "application/json": components["schemas"]["EventSummaryDto"][];
+        };
       };
       400: {
         content: {
@@ -2052,6 +2152,12 @@ export interface operations {
         };
       };
       404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDto"];
+        };
+      };
+      /** @description Превышена частота запросов; заголовок Retry-After — через сколько секунд повторить */
+      429: {
         content: {
           "application/json": components["schemas"]["ErrorDto"];
         };

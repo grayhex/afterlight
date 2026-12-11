@@ -607,7 +607,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "",
@@ -925,7 +932,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VaultDto"
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "",
@@ -1002,7 +1019,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "",
@@ -1481,6 +1505,16 @@
               }
             }
           },
+          "429": {
+            "description": "Превышена частота запросов; заголовок Retry-After — через сколько секунд повторить",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
@@ -1855,6 +1889,85 @@
         ]
       }
     },
+    "/verification-events/assignments": {
+      "get": {
+        "operationId": "VerificationEventsController_assignments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "verification-events"
+        ]
+      }
+    },
     "/verification-events": {
       "get": {
         "operationId": "VerificationEventsController_list",
@@ -1883,7 +1996,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventSummaryDto"
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "",
@@ -2950,6 +3073,16 @@
           },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Превышена частота запросов; заголовок Retry-After — через сколько секунд повторить",
             "content": {
               "application/json": {
                 "schema": {
@@ -5929,6 +6062,41 @@
           "token"
         ]
       },
+      "SessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Owner",
+              "Verifier",
+              "Admin"
+            ]
+          },
+          "email_verified": {
+            "type": "boolean",
+            "description": "Адрес подтверждён: до этого создание сейфа, приглашения и голосование закрыты"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "email_verified",
+          "name"
+        ]
+      },
       "StartEventDto": {
         "type": "object",
         "properties": {
@@ -5962,6 +6130,58 @@
         "required": [
           "vault_id",
           "decision"
+        ]
+      },
+      "VaultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Active",
+              "Triggered",
+              "PendingGrace",
+              "Released",
+              "Closed"
+            ]
+          },
+          "quorumThreshold": {
+            "type": "number"
+          },
+          "maxVerifiers": {
+            "type": "number"
+          },
+          "heartbeatTimeoutDays": {
+            "type": "number"
+          },
+          "graceHours": {
+            "type": "number"
+          },
+          "mkWrapped": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "quorumThreshold",
+          "maxVerifiers",
+          "heartbeatTimeoutDays",
+          "graceHours",
+          "mkWrapped"
         ]
       },
       "CreateVaultDto": {
@@ -6061,13 +6281,13 @@
         "type": "object",
         "properties": {
           "user_id": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true,
             "description": "Пусто у приглашения, ещё не принятого аккаунтом"
           },
           "invitation_id": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true,
             "description": "Заполнено у ожидающего приглашения"
@@ -6076,7 +6296,7 @@
             "type": "string"
           },
           "name": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "role": {
@@ -6099,7 +6319,8 @@
             "type": "boolean"
           },
           "expires_at": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "added_at": {
@@ -6198,6 +6419,111 @@
           "email",
           "expires_at",
           "has_account"
+        ]
+      },
+      "EventSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "Submitted",
+              "Confirming",
+              "Disputed",
+              "Grace",
+              "Finalized",
+              "Rejected",
+              "Cancelled"
+            ]
+          },
+          "confirmsCount": {
+            "type": "number"
+          },
+          "deniesCount": {
+            "type": "number"
+          },
+          "quorumRequired": {
+            "type": "number"
+          },
+          "graceHours": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "graceUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "disputedUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "confirmsCount",
+          "deniesCount",
+          "quorumRequired",
+          "graceHours",
+          "createdAt",
+          "graceUntil",
+          "disputedUntil"
+        ]
+      },
+      "AssignmentDto": {
+        "type": "object",
+        "properties": {
+          "vaultId": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "quorum": {
+            "type": "number"
+          },
+          "graceHours": {
+            "type": "number"
+          },
+          "eligibleAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "myVote": {
+            "type": "string",
+            "enum": [
+              "Confirm",
+              "Deny"
+            ],
+            "nullable": true
+          },
+          "event": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "vaultId",
+          "ownerName",
+          "quorum",
+          "graceHours",
+          "eligibleAt",
+          "myVote",
+          "event"
         ]
       },
       "StartVerificationEventDto": {

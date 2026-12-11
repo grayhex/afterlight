@@ -9,7 +9,8 @@ import {
 import { ActorType, Prisma, VerificationEvent } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { eventMessages, EventMessages } from '../notifications/templates.js';
+import { verifierEligibleAt } from '../events/eligibility.js';
+import { templates, eventMessages, EventMessages } from '../notifications/templates.js';
 import { AuditService } from '../audit/audit.service.js';
 import { VaultAccessService } from '../vault-access/vault-access.service.js';
 import { ClockService } from '../clock/clock.service.js';
@@ -26,7 +27,6 @@ import {
 type Tx = Prisma.TransactionClient;
 type VDecision = 'Confirm' | 'Deny';
 type Actor = { type: ActorType; id: string };
-const DAY_MS = 24 * 3600 * 1000;
 const SYSTEM: Actor = { type: ActorType.System, id: 'release-engine' };
 
 export interface EventSummary {
@@ -69,6 +69,9 @@ export class OrchestratorService {
         // Блокировка сейфа сериализует параллельные старты; частичный уникальный индекс в БД — вторая линия защиты
         await tx.$queryRaw(Prisma.sql`SELECT id FROM vault WHERE id = ${vaultId}::uuid FOR UPDATE`);
         const fresh = await tx.vault.findUniqueOrThrow({ where: { id: vaultId } });
+        if (fresh.status === 'Released' || fresh.status === 'Closed') {
+          throw new ConflictException('The vault is already closed');
+        }
         // Порог неактивности проверяется под блокировкой сейфа: активность владельца (cancelOnOwnerActivity) берёт ту же
         // блокировку, поэтому либо проверка видит свежую активность, либо отмена увидит созданное событие
         if (asVerifier) await this.assertOwnerInactive(tx, fresh, now);
@@ -121,8 +124,7 @@ export class OrchestratorService {
       tx.heartbeat.findUnique({ where: { vaultId: vault.id } }),
       tx.user.findUnique({ where: { id: vault.userId } }),
     ]);
-    const last = Math.max(vault.createdAt.getTime(), hb?.lastPingAt?.getTime() ?? 0, owner?.lastLoginAt?.getTime() ?? 0);
-    const eligibleAt = new Date(last + days * DAY_MS);
+    const eligibleAt = verifierEligibleAt(vault, hb?.lastPingAt, owner?.lastLoginAt);
     if (now.getTime() < eligibleAt.getTime()) {
       throw new ForbiddenException(`The owner was active recently: a verifier can start the process after ${eligibleAt.toISOString()}`);
     }
@@ -381,12 +383,31 @@ export class OrchestratorService {
         await tx.vault.update({ where: { id: ev.vaultId }, data: { status: 'Released' } });
         await log('event_finalized');
         await this.notifyParticipants(tx, ev.vaultId, eventMessages.finalized());
+        await this.notifyRecipients(tx, ev.vaultId);
         break;
       case 'reject':
         await tx.vault.update({ where: { id: ev.vaultId }, data: { status: 'Active' } });
         await log('event_rejected');
         await this.notifyParticipants(tx, ev.vaultId, eventMessages.rejected());
         break;
+    }
+  }
+
+  /** Одно письмо на адрес, даже если назначено несколько блоков. Выдача заново проверяет доступ. */
+  private async notifyRecipients(tx: Tx, vaultId: string) {
+    const recipients = await tx.$queryRaw<{ contact: string }[]>(Prisma.sql`
+      SELECT DISTINCT r.contact FROM recipient r
+      JOIN "user" u ON u.email = r.contact
+      JOIN vault v ON v.id = r.vault_id
+      JOIN block_recipient br ON br.recipient_id = r.id
+      JOIN block b ON b.id = br.block_id AND b.vault_id = v.id
+      WHERE v.id = ${vaultId}::uuid AND v.user_id <> u.id AND u.role <> 'Admin'
+        AND u.email_verified_at IS NOT NULL AND r.verification_status = 'KeyConfirmed'
+        AND br.wrapped_for_fingerprint = r.key_confirmed_fingerprint
+        AND b.type = 'text' AND b.deleted_at IS NULL AND b.ciphertext IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM vault_user_role m WHERE m.vault_id = v.id AND m.user_id = u.id AND m.status = 'Active')`);
+    for (const { contact } of recipients) {
+      await this.notify.enqueueEmail(vaultId, contact, templates.delivery(), tx, { kind: 'delivery' });
     }
   }
 

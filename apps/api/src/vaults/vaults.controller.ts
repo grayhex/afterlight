@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Param, ParseUUIDPipe, Query, Patch, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { VaultDto } from './dto/vault.dto.js';
+import { ApiCreatedResponse, ApiBearerAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { VaultsService } from './vaults.service.js';
 import { CreateVaultDto } from './dto/create-vault.dto.js';
 import { UpdateVaultSettingsDto } from './dto/update-vault-settings.dto.js';
@@ -18,6 +19,7 @@ export class VaultsController {
   constructor(private readonly service: VaultsService) {}
 
   @Get()
+  @ApiOkResponse({ type: VaultDto, isArray: true })
   list(
     @CurrentUser() user: any,
     @Query('cursor') cursor?: string,
@@ -33,6 +35,7 @@ export class VaultsController {
 
   @RequireVerifiedEmail()
   @Post()
+  @ApiCreatedResponse({ type: VaultDto })
   create(@CurrentUser() user: any, @Body() dto: CreateVaultDto) {
     return this.service.createForUser(user.sub, dto);
   }

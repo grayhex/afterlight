@@ -24,6 +24,7 @@ export const POLICIES = {
   reset_ip: { max: 20, windowSec: 3600 },
   verify_ip: { max: 30, windowSec: 3600 },
   resend_user: { max: 10, windowSec: 3600 },
+  invitation_send_user: { max: 30, windowSec: 3600 },
   invitation_preview_ip: { max: 60, windowSec: 3600 },
   invitation_accept_user: { max: 20, windowSec: 3600 },
 } as const satisfies Record<string, Policy>;

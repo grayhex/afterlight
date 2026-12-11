@@ -71,6 +71,34 @@ describe('delivery to the recipient after the release (real engine, managed cloc
   const list = (userId?: string) => ctx.request('GET', '/recipients/me/deliveries', undefined, userId);
   const get = (blockId: string, userId?: string) => ctx.request('GET', `/recipients/me/deliveries/${blockId}`, undefined, userId);
 
+  it('shows only the signed-in verifier’s assignment, deadline and own vote', async () => {
+    const s = await scene();
+    const mine = async (id: string) => (await ctx.request('GET', '/verification-events/assignments', undefined, id)).body;
+    expect(await mine(s.owner.id)).toEqual([]);
+    expect(await mine(s.outsider.id)).toEqual([]);
+    expect(await mine(s.v1.user.id)).toMatchObject([{ vaultId: s.vault.id, event: null, myVote: null }]);
+    await start(s);
+    await vote(s, s.v1.user.id, 'Confirm');
+    const first = await mine(s.v1.user.id);
+    expect(first).toMatchObject([{ myVote: 'Confirm', event: { state: 'Confirming', confirmsCount: 1 } }]);
+    expect(await mine(s.v2.user.id)).toMatchObject([{ myVote: null }]);
+    expect(JSON.stringify(first)).not.toContain(s.v2.user.id);
+    expect(JSON.stringify(first)).not.toContain(SAMPLE.keyEnvelope);
+    await vote(s, s.v2.user.id, 'Confirm');
+    expect(await mine(s.v1.user.id)).toMatchObject([{ event: { graceUntil: at(24 * H).toISOString() } }]);
+  });
+
+  it('notifies once, only for a deliverable assignment, and cannot trigger again', async () => {
+    const s = await scene();
+    await arm(s);
+    const notices = () => ctx.db.notification.findMany({ where: { kind: 'delivery' }, select: { toContact: true } });
+    expect(await notices()).toEqual([]);
+    await release(s);
+    await engine().processTimers(at(25 * H));
+    expect(await notices()).toEqual([{ toContact: 'person@test.local' }]);
+    expect((await start(s)).status).toBe(409);
+  });
+
   it('delivers the ciphertext and the wrapped key only after the event is finalized — and not a moment before', async () => {
     const s = await scene();
     await arm(s);
