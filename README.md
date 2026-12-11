@@ -1,7 +1,7 @@
 <div align="center">
 
 # 🌌 Afterlight
-### Digital legacy platform (MVP)
+### Цифровое наследие · бета 0.1
 
 <p>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-22C55E"></a>
@@ -17,10 +17,23 @@
 
 ---
 
+## Бета для локальной фокус-группы
+
+Распакуйте исходники релиза и откройте терминал в папке с `compose.yaml`. Нужен Docker с Compose v2 и доступом в интернет для первой сборки. Файл `.env`, Node.js, отдельная СУБД и настройки SMTP не нужны.
+
+```bash
+docker compose up --build -d --wait
+```
+
+- Приложение открывается на http://localhost:8080, вся почта на http://localhost:8026. Используйте именно localhost, чтобы ссылки из писем и cookie оставались на одном хосте.
+- Только вымышленные адреса и сообщения. Mailpit доступен всем на компьютере, все ссылки общие. Это локальный тест, не публичный хостинг. Не пробрасывайте эти порты наружу.
+- См. [пошаговый сценарий проверки](docs/focus-group.md). Миграции применяются автоматически. Пароль БД создаётся при запуске, при перезапуске API потребуется снова войти.
+- Остановка с сохранением данных — `docker compose down`. Для повторного запуска — `docker compose up -d --wait`.
+
 ## ✨ Возможности
 
 - 🔐 JWT-аутентификация: `register`, `login`, `logout`, `me`.
-- 🗂️ Сейфы, блоки данных, получатели, публичные ссылки.
+- 🗂️ Сейфы, зашифрованные текстовые сообщения и передача получателю по подтверждённому ключу.
 - ✅ Верификаторы, события верификации, оркестрация решений.
 - 🩺 Health/readiness endpoints: `/healthz`, `/readyz`.
 - 📘 Swagger документация: `/docs` (вне production; в production выключена, включается `SWAGGER_ENABLED=true`, см. `docs/deploy.md`).
@@ -32,7 +45,7 @@
 
 - **Backend**: NestJS 12 (ESM) + Prisma 7 + PostgreSQL 16, TypeScript 6
 - **Frontend**: Next.js 16 (SSR), React 19, Tailwind 4
-- **Runtime**: Node.js 24 LTS
+- **Runtime**: Node.js 26 LTS
 - **Infra**: Docker / Docker Compose (единственный поддерживаемый путь запуска; манифесты `k8s/` — архив)
 
 ---
@@ -41,7 +54,7 @@
 
 ### 1) Требования
 
-- Node.js 24 (LTS), npm 10+
+- Node.js 26 (LTS), npm 10+
 - Docker (для локальной PostgreSQL) или свой PostgreSQL 16
 
 ### 2) База данных

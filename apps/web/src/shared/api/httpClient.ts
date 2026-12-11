@@ -1,47 +1,41 @@
-import { auth, Role } from '../auth/store';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
-
-interface HttpClientOptions extends RequestInit {
-  base?: string;
+export async function httpClient(path: string, init: RequestInit = {}) {
+  const base = (process.env.NEXT_PUBLIC_API_URL || '/api').replace(/\/$/, '');
+  const response = await fetch(base + (path.startsWith('/') ? path : '/' + path), {
+    credentials: 'include',
+    method: 'GET',
+    cache: 'no-store',
+    ...init,
+  });
+  return response;
 }
 
-export async function httpClient(
-  path: string,
-  { base, ...init }: HttpClientOptions = {},
-) {
-  const basePath = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
-  const finalPath = path.startsWith('/') ? path : `/${path}`;
-  const url = base
-    ? new URL(`${basePath}${finalPath}`, base).toString()
-    : `${basePath}${finalPath}`;
-  try {
-    const res = await fetch(url, {
-      credentials: 'include',
-      method: init.method ?? 'GET',
-      ...init,
-    });
-
-    if (path === '/auth/login' && res.ok && typeof window !== 'undefined') {
-      try {
-        const data = await res.clone().json();
-        const role = data?.role;
-        if (
-          role === 'Owner' ||
-          role === 'Verifier' ||
-          role === 'Admin'
-        ) {
-          auth.login(role.toLowerCase() as Role);
-        }
-      } catch {
-        // ignore JSON parse errors
-      }
-    }
-
-    return res;
-  } catch (error) {
-    console.error('HTTP request failed', error);
-    throw error;
+export class RequestError extends Error {
+  constructor(public status: number) {
+    super(
+      (
+        {
+          400: 'Проверьте введённые данные.',
+          401: 'Сессия истекла. Войдите заново.',
+          403: 'Действие недоступно. Проверьте адрес почты и права на сейф.',
+          404: 'Запись не найдена. Обновите страницу.',
+          409: 'Состояние изменилось или запись уже существует. Обновите данные и повторите.',
+          410: 'Срок действия ссылки истёк.',
+          429: 'Слишком много запросов. Попробуйте позже.',
+        } as Record<number, string>
+      )[status] ?? 'Сервис недоступен. Повторите попытку позже.',
+    );
   }
 }
 
+export async function request<T = unknown>(
+  path: string,
+  body?: object,
+  method = body ? 'POST' : 'GET',
+): Promise<T> {
+  const response = await httpClient(path, {
+    method,
+    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  if (!response.ok) throw new RequestError(response.status);
+  return response.json();
+}

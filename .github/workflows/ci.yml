@@ -209,3 +209,19 @@ jobs:
       # (PostgreSQL + migrate + api + web) и проходится основной путь через web-прокси.
       - name: Smoke (build, migrate, health, register/login, cabinet, seed)
         run: scripts/smoke-compose.sh
+
+  focus:
+    name: beta-browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - name: Cold start, restart, Mailpit and browser journey
+        run: scripts/browser-test.sh
